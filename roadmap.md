@@ -1,0 +1,3 @@
+- [ ] Build and verify the LCPM group-buying experience at `/`.
+- [ ] Connect persistent catalog, coalitions, membership, voting, and contributions to Lovable Cloud.
+- [ ] Verify the preview and keep payment settlement marked as unavailable until provider credentials are supplied.
