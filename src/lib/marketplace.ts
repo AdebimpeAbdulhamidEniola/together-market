@@ -1,4 +1,8 @@
 import type { Json, Tables } from "@/integrations/supabase/types";
+import riceImage from "@/assets/product-rice.jpg";
+import beansImage from "@/assets/product-beans.jpg";
+import palmOilImage from "@/assets/product-palm-oil.jpg";
+import noodlesImage from "@/assets/product-noodles.jpg";
 
 export type Product = Tables<"products">;
 export type Seller = Tables<"sellers">;
@@ -29,10 +33,10 @@ export function groupPriceAt(tiers: PriceTier[], quantity: number) {
 
 export function getProductImage(key: string) {
   const images: Record<string, string> = {
-    rice: "/src/assets/product-rice.jpg",
-    beans: "/src/assets/product-beans.jpg",
-    "palm-oil": "/src/assets/product-palm-oil.jpg",
-    noodles: "/src/assets/product-noodles.jpg",
+    rice: riceImage,
+    beans: beansImage,
+    "palm-oil": palmOilImage,
+    noodles: noodlesImage,
   };
   return images[key] ?? "";
 }
