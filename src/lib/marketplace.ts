@@ -1,4 +1,5 @@
 import type { Json, Tables } from "@/integrations/supabase/types";
+import { supabase } from "@/integrations/supabase/client";
 import riceImage from "@/assets/product-rice.jpg";
 import beansImage from "@/assets/product-beans.jpg";
 import palmOilImage from "@/assets/product-palm-oil.jpg";
@@ -56,3 +57,44 @@ export type CoalitionView = Coalition & {
   contributions: Array<Contribution & { profile: Profile | null }>;
   order: CollectiveOrder | null;
 };
+
+export async function getMarketplaceOverview() {
+  const [productsResult, offersResult, sellersResult, coalitionsResult] = await Promise.all([
+    supabase.from("products").select("*").eq("is_active", true).order("name"),
+    supabase.from("supplier_offers").select("*").eq("is_active", true),
+    supabase.from("sellers").select("*").eq("is_active", true),
+    supabase
+      .from("coalitions")
+      .select("id,title,community_name,product_id,supplier_offer_id,target_quantity,member_count,status,contribution_deadline,created_at")
+      .eq("status", "open")
+      .order("created_at", { ascending: false }),
+  ]);
+
+  for (const result of [productsResult, offersResult, sellersResult, coalitionsResult]) {
+    if (result.error) throw result.error;
+  }
+
+  const products = productsResult.data ?? [];
+  const offers = offersResult.data ?? [];
+  const sellers = sellersResult.data ?? [];
+  const coalitions = coalitionsResult.data ?? [];
+  return {
+    products,
+    offers,
+    sellers,
+    coalitions: coalitions.map((coalition) => {
+      const offer = offers.find((item) => item.id === coalition.supplier_offer_id) ?? null;
+      const product = products.find((item) => item.id === coalition.product_id) ?? null;
+      const seller = offer ? sellers.find((item) => item.id === offer.seller_id) ?? null : null;
+      const tiers = offer ? parsePriceTiers(offer.price_tiers) : [];
+      return {
+        ...coalition,
+        offer,
+        product,
+        seller,
+        tiers,
+        unitGroupPrice: groupPriceAt(tiers, coalition.target_quantity) ?? null,
+      };
+    }),
+  };
+}
