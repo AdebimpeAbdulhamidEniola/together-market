@@ -1,3 +1,4 @@
+- [ ] Deliver the first usable marketplace interface now, prioritizing core screens and existing backend connection.
 - [ ] Build and verify the desktop-first LCPM group-buying web experience at `/`, with smaller-screen support.
 - [ ] Continue MVP implementation now, without pausing for another plan review.
 - [ ] Connect persistent catalog, coalitions, membership, voting, and contributions to Lovable Cloud.
