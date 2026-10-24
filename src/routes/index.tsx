@@ -448,7 +448,7 @@ function CreateGroupDialog({ open, onOpenChange, initialProduct, products, offer
   </DialogContent></Dialog>;
 }
 
-function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUserId, requireAuth, onJoined, joining, onRefresh }: { open: boolean; onOpenChange: (open: boolean) => void; coalition: CoalitionDetail | undefined; loading: boolean; currentUserId?: string; requireAuth: () => boolean; onJoined: () => void; joining: boolean; onRefresh: () => void }) {
+function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUserId, requireAuth, onJoined, joining, onRefresh }: { open: boolean; onOpenChange: (open: boolean) => void; coalition: CoalitionDetail | undefined; loading: boolean; currentUserId: string | undefined; requireAuth: () => boolean; onJoined: () => void; joining: boolean; onRefresh: () => void }) {
   const [pledgeQuantity, setPledgeQuantity] = useState("1");
   const [busyAction, setBusyAction] = useState(false);
   const [showPaymentPreview, setShowPaymentPreview] = useState(false);
