@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  ArrowDownRight, ArrowRight, Check, ChevronDown, Clock3, Leaf, LogOut, MapPin,
-  Menu, PackageCheck, ShieldCheck, ShoppingBasket, Sparkles, Users, Vote as VoteIcon,
+  ArrowDownRight, ArrowRight, Check, ChevronDown, Clock3, CreditCard, Landmark, Leaf, LogOut, MapPin,
+  Menu, PackageCheck, ShieldCheck, ShoppingBasket, Smartphone, Sparkles, Users, Vote as VoteIcon,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -49,14 +49,11 @@ type CoalitionDetail = PublicCoalition & {
   contributions: Array<Contribution & { profile: Profile | null }>;
   myContribution: Contribution | null;
   myVote: string | null;
-  order: { status: string; total_amount_ngn: number; quantity_units: number } | null;
+  order: { status: string; total_amount_ngn: number; quantity_units: number; unit_price_ngn: number } | null;
 };
 
 async function loadCoalitionDetail(id: string, signedIn: boolean): Promise<CoalitionDetail> {
-  const coalitionColumns = signedIn
-    ? "id,title,community_name,product_id,supplier_offer_id,target_quantity,member_count,status,contribution_deadline,created_at,leader_id"
-    : "id,title,community_name,product_id,supplier_offer_id,target_quantity,member_count,status,contribution_deadline,created_at";
-  const { data: coalition, error } = await supabase.from("coalitions").select(coalitionColumns).eq("id", id).single();
+  const { data: coalition, error } = await supabase.from("coalitions").select("*").eq("id", id).single();
   if (error) throw error;
   const [productResult, offerResult] = await Promise.all([
     supabase.from("products").select("*").eq("id", coalition.product_id).single(),
@@ -70,7 +67,7 @@ async function loadCoalitionDetail(id: string, signedIn: boolean): Promise<Coali
     signedIn ? supabase.from("coalition_members").select("*").eq("coalition_id", id) : Promise.resolve({ data: [], error: null }),
     signedIn ? supabase.from("leader_votes").select("*").eq("coalition_id", id) : Promise.resolve({ data: [], error: null }),
     signedIn ? supabase.from("contributions").select("*").eq("coalition_id", id) : Promise.resolve({ data: [], error: null }),
-    signedIn ? supabase.from("collective_orders").select("status,total_amount_ngn,quantity_units").eq("coalition_id", id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    signedIn ? supabase.from("collective_orders").select("status,total_amount_ngn,quantity_units,unit_price_ngn").eq("coalition_id", id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   if (sellerResult.error) throw sellerResult.error;
   for (const result of [membershipResult, voteResult, contributionsResult, orderResult]) {
@@ -92,7 +89,7 @@ async function loadCoalitionDetail(id: string, signedIn: boolean): Promise<Coali
   const currentId = authResult.data.user?.id;
   return {
     ...coalition,
-    leader_id: "leader_id" in coalition ? coalition.leader_id : null,
+    leader_id: coalition.leader_id,
     product: productResult.data,
     offer,
     seller: sellerResult.data,
@@ -211,8 +208,8 @@ function MarketplacePage() {
           <div className="flex items-center gap-2 sm:gap-3">
             {user ? <>
               <div className="hidden items-center gap-2 rounded-full border border-border bg-card px-3 py-2 sm:flex">
-                <span className="grid size-7 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{(user.user_metadata?.display_name ?? user.email ?? "M").slice(0, 1).toUpperCase()}</span>
-                <span className="max-w-32 truncate text-sm font-medium">{user.user_metadata?.display_name ?? user.email?.split("@")[0]}</span>
+                <span className="grid size-7 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{(user.user_metadata?.["display_name"] ?? user.email ?? "M").slice(0, 1).toUpperCase()}</span>
+                <span className="max-w-32 truncate text-sm font-medium">{user.user_metadata?.["display_name"] ?? user.email?.split("@")[0]}</span>
               </div>
               <Button aria-label="Sign out" variant="ghost" size="icon" onClick={signOut} title="Sign out"><LogOut /></Button>
             </> : <Button variant="outline" className="h-10 px-4" onClick={() => { setAuthMode("signin"); setAuthOpen(true); }}>Sign in</Button>}
@@ -451,9 +448,10 @@ function CreateGroupDialog({ open, onOpenChange, initialProduct, products, offer
   </DialogContent></Dialog>;
 }
 
-function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUserId, requireAuth, onJoined, joining, onRefresh }: { open: boolean; onOpenChange: (open: boolean) => void; coalition?: CoalitionDetail; loading: boolean; currentUserId?: string; requireAuth: () => boolean; onJoined: () => void; joining: boolean; onRefresh: () => void }) {
+function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUserId, requireAuth, onJoined, joining, onRefresh }: { open: boolean; onOpenChange: (open: boolean) => void; coalition: CoalitionDetail | undefined; loading: boolean; currentUserId: string | undefined; requireAuth: () => boolean; onJoined: () => void; joining: boolean; onRefresh: () => void }) {
   const [pledgeQuantity, setPledgeQuantity] = useState("1");
   const [busyAction, setBusyAction] = useState(false);
+  const [showPaymentPreview, setShowPaymentPreview] = useState(false);
   useEffect(() => { setPledgeQuantity("1"); }, [coalition?.id]);
   const isMember = coalition?.members.some((member) => member.user_id === currentUserId) ?? false;
   const isLeader = coalition?.leader_id === currentUserId && Boolean(currentUserId);
@@ -516,7 +514,7 @@ function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUser
     <div className="relative border-b border-border p-5 sm:p-7"><div className="flex items-start gap-4"><img src={getProductImage(coalition.product?.image_key ?? "")} alt={coalition.product?.name ?? ""} className="size-20 shrink-0 object-cover sm:size-24"/><div className="min-w-0 flex-1"><span className="inline-flex items-center gap-1 text-xs font-medium text-primary"><MapPin className="size-3.5"/>{coalition.community_name}</span><DialogTitle className="mt-1 font-display text-2xl">{coalition.title}</DialogTitle><DialogDescription className="mt-1">{coalition.product?.name} · {coalition.product?.unit_label}</DialogDescription></div></div><div className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-3"><div><span className="block text-xs text-muted-foreground">Group price</span><span className="font-display text-xl font-semibold text-primary">{coalition.unitGroupPrice ? formatNaira(coalition.unitGroupPrice) : "—"}</span></div><div><span className="block text-xs text-muted-foreground">Supplier minimum</span><span className="font-semibold">{coalition.offer?.minimum_quantity ?? coalition.target_quantity} units</span></div><div className="col-span-2 sm:col-span-1"><span className="block text-xs text-muted-foreground">Supplier</span><span className="truncate text-sm font-medium">{coalition.seller?.business_name ?? "Local supplier"}</span></div></div></div>
     <div className="space-y-6 p-5 sm:p-7">
       <div><div className="mb-2 flex justify-between text-sm"><span className="font-semibold">Group progress</span><span className="text-muted-foreground">{coalition.member_count} / {coalition.target_quantity} units</span></div><Progress value={progress} className="h-2.5"/><p className="mt-2 text-xs text-muted-foreground">{progress}% of the group goal · deadline {new Date(coalition.contribution_deadline).toLocaleDateString("en-NG", { day: "numeric", month: "short" })}</p></div>
-      {coalition.status === "order_submitted" ? <div className="border border-primary/20 bg-primary/5 p-4"><p className="flex items-center gap-2 font-semibold text-primary"><PackageCheck className="size-5"/>Group order is being coordinated</p><p className="mt-1 text-sm text-muted-foreground">Payment and delivery are arranged with the group leader directly.</p></div> : coalition.status === "completed" ? <div className="border border-border bg-secondary p-4 font-semibold">This buying group is complete.</div> : null}
+      {(coalition.status === "order_submitted" || showPaymentPreview) ? <PaymentCheckoutPanel coalition={coalition} /> : coalition.status === "completed" ? <div className="border border-border bg-secondary p-4 font-semibold">This buying group is complete.</div> : null}
       {coalition.status === "open" && <section className="border-t border-border pt-5"><div className="flex items-center justify-between gap-3"><div><h3 className="font-display text-xl font-semibold">Choose a group leader</h3><p className="mt-1 text-xs text-muted-foreground">Members vote for a trusted community member.</p></div><span className="text-xs text-muted-foreground">{coalition.votes.length} vote{coalition.votes.length === 1 ? "" : "s"}</span></div>
         {!currentUserId && <p className="mt-4 border border-border bg-secondary/50 p-3 text-sm text-muted-foreground">Sign in and join to take part in the election.</p>}
         {currentUserId && !isMember && <Button className="mt-4 w-full sm:w-auto" disabled={joining} onClick={onJoined}>{joining ? "Joining…" : "Join this group to vote"}<ArrowRight/></Button>}
@@ -525,11 +523,55 @@ function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUser
       {coalition.status === "fundraising" && <section className="border-t border-border pt-5"><div className="flex items-center justify-between"><div><h3 className="font-display text-xl font-semibold">Contributions</h3><p className="mt-1 text-xs text-muted-foreground">Pledge a quantity for coordination with your leader.</p></div><Badge variant="secondary">Fundraising</Badge></div>
         {canContribute ? <div className="mt-4 border border-border bg-secondary/30 p-4"><div className="grid gap-3 sm:grid-cols-[1fr_auto]"><div className="grid gap-1.5"><Label htmlFor="pledge-quantity">Your quantity</Label><Input id="pledge-quantity" type="number" min={1} max={coalition.target_quantity} value={pledgeQuantity} onChange={(event) => setPledgeQuantity(event.target.value)}/></div><div className="flex flex-col justify-end text-right"><span className="text-xs text-muted-foreground">Estimated pledge</span><span className="font-display text-xl font-semibold text-primary">{pledgeAmount ? formatNaira(pledgeAmount) : "—"}</span></div></div><Button className="mt-3 w-full" disabled={busyAction || quantityNumber > coalition.target_quantity} onClick={() => void pledge()}>{currentPledge ? "Update my pledge" : "Save my pledge"}</Button><p className="mt-2 text-[11px] text-muted-foreground">This saves a pledge only; no money is collected.</p></div> : !isMember ? <Button className="mt-4" onClick={onJoined} disabled={joining}>{joining ? "Joining…" : "Join to contribute"}</Button> : null}
         <div className="mt-4 space-y-2">{coalition.contributions.length ? coalition.contributions.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-2.5"><span><span className="block text-sm font-medium">{item.profile?.display_name ?? "Community member"}</span><span className="text-xs text-muted-foreground">{item.quantity_units} units · {formatNaira(item.amount_ngn)}</span></span><div className="flex items-center gap-2">{item.status === "received" ? <Badge variant="secondary">Received</Badge> : <Badge variant="outline">Pledged</Badge>}{isLeader && item.status === "pledged" && <Button size="sm" variant="outline" disabled={busyAction} onClick={() => void confirmContribution(item.id)}>Confirm received</Button>}</div></div>) : <p className="text-sm text-muted-foreground">No pledges yet.</p>}</div>
-        {isLeader && <div className="mt-4 border-t border-border pt-4"><div className="flex items-center justify-between text-sm"><span>Received units</span><span className="font-semibold">{receivedUnits} / {coalition.target_quantity}</span></div><Button className="mt-3 w-full" variant="outline" disabled={busyAction || receivedUnits < coalition.target_quantity} onClick={() => void submitOrder()}>Prepare collective order <ArrowRight/></Button><p className="mt-2 text-[11px] text-muted-foreground">Available when received quantities meet the goal. Payment is coordinated directly.</p></div>}
+        {isLeader && <div className="mt-4 border-t border-border pt-4"><div className="flex items-center justify-between text-sm"><span>Received units</span><span className="font-semibold">{receivedUnits} / {coalition.target_quantity}</span></div><Button className="mt-3 w-full" variant="outline" disabled={busyAction || receivedUnits < coalition.target_quantity} onClick={() => void submitOrder()}>Prepare collective order <ArrowRight/></Button><Button className="mt-2 w-full" variant="ghost" onClick={() => setShowPaymentPreview((v) => !v)}>{showPaymentPreview ? "Hide checkout preview" : "Preview payment checkout"}</Button><p className="mt-2 text-[11px] text-muted-foreground">Available when received quantities meet the goal. Payment settlement goes live soon.</p></div>}
       </section>}
       <div className="flex items-start gap-2 border-t border-border pt-4 text-xs leading-5 text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary"/><p>Group decisions and pledges are visible to members. Payment settlement is not enabled in the app.</p></div>
     </div>
   </DialogContent></Dialog>;
+}
+
+function PaymentCheckoutPanel({ coalition }: { coalition: CoalitionDetail }) {
+  const [method, setMethod] = useState("card");
+  const unitPrice = coalition.order?.unit_price_ngn ?? coalition.unitGroupPrice ?? 0;
+  const quantity = coalition.order?.quantity_units ?? coalition.target_quantity;
+  const total = coalition.order?.total_amount_ngn ?? unitPrice * quantity;
+  const methods = [
+    { id: "card", label: "Debit card", hint: "Visa, Mastercard, Verve", icon: <CreditCard className="size-4" /> },
+    { id: "transfer", label: "Bank transfer", hint: "Pay directly from your bank app", icon: <Landmark className="size-4" /> },
+    { id: "ussd", label: "USSD", hint: "Dial a short code to approve", icon: <Smartphone className="size-4" /> },
+  ];
+  return <section className="border border-primary/20 bg-primary/5 p-4 sm:p-5">
+    <div className="flex items-center justify-between gap-3">
+      <p className="flex items-center gap-2 font-semibold text-primary"><PackageCheck className="size-5" />Group order ready</p>
+      <Badge className="border-0 bg-accent text-accent-foreground">Payments coming soon</Badge>
+    </div>
+    <p className="mt-1 text-sm text-muted-foreground">The group reached its goal. Checkout below is a preview — it goes live once payment is switched on.</p>
+    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="border border-border bg-card p-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">Order summary</p>
+        <div className="mt-3 space-y-2 text-sm">
+          <div className="flex justify-between gap-2"><span className="text-muted-foreground">{coalition.product?.name ?? "Group item"}</span><span>{quantity} × {formatNaira(unitPrice)}</span></div>
+          <div className="flex justify-between gap-2"><span className="text-muted-foreground">Supplier</span><span className="max-w-[55%] truncate text-right">{coalition.seller?.business_name ?? "Local supplier"}</span></div>
+          <div className="flex justify-between gap-2"><span className="text-muted-foreground">Delivery</span><span>~{coalition.offer?.estimated_delivery_days ?? 3} days</span></div>
+          <div className="flex justify-between gap-2 border-t border-border pt-2 font-semibold"><span>Total</span><span className="text-primary">{formatNaira(total)}</span></div>
+        </div>
+      </div>
+      <div className="border border-border bg-card p-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">Pay with</p>
+        <div className="mt-3 space-y-2">
+          {methods.map((option) => (
+            <label key={option.id} className={`flex cursor-pointer items-center gap-3 border p-3 text-sm transition-colors ${method === option.id ? "border-primary bg-primary/5" : "border-border"}`}>
+              <input type="radio" name="payment-method" className="accent-[var(--primary)]" checked={method === option.id} onChange={() => setMethod(option.id)} />
+              <span className="text-primary">{option.icon}</span>
+              <span><span className="block font-medium leading-tight">{option.label}</span><span className="text-xs text-muted-foreground">{option.hint}</span></span>
+            </label>
+          ))}
+        </div>
+        <Button className="mt-4 w-full" disabled aria-disabled="true">Pay {formatNaira(total)} now</Button>
+        <p className="mt-2 text-[11px] text-muted-foreground">Checkout is not live yet — no card details are collected. Until payments switch on, the group leader coordinates payment directly.</p>
+      </div>
+    </div>
+  </section>;
 }
 
 function friendlyError(error: unknown) {
