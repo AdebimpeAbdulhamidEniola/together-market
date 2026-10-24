@@ -49,13 +49,12 @@ type CoalitionDetail = PublicCoalition & {
   contributions: Array<Contribution & { profile: Profile | null }>;
   myContribution: Contribution | null;
   myVote: string | null;
-  order: { status: string; total_amount_ngn: number; quantity_units: number } | null;
+  order: { status: string; total_amount_ngn: number; quantity_units: number; unit_price_ngn: number } | null;
 };
 
 async function loadCoalitionDetail(id: string, signedIn: boolean): Promise<CoalitionDetail> {
   const { data: coalition, error } = await supabase.from("coalitions").select("*").eq("id", id).single();
   if (error) throw error;
-  const fullCoalition = coalition as Coalition;
   const [productResult, offerResult] = await Promise.all([
     supabase.from("products").select("*").eq("id", coalition.product_id).single(),
     supabase.from("supplier_offers").select("*").eq("id", coalition.supplier_offer_id).single(),
@@ -68,7 +67,7 @@ async function loadCoalitionDetail(id: string, signedIn: boolean): Promise<Coali
     signedIn ? supabase.from("coalition_members").select("*").eq("coalition_id", id) : Promise.resolve({ data: [], error: null }),
     signedIn ? supabase.from("leader_votes").select("*").eq("coalition_id", id) : Promise.resolve({ data: [], error: null }),
     signedIn ? supabase.from("contributions").select("*").eq("coalition_id", id) : Promise.resolve({ data: [], error: null }),
-    signedIn ? supabase.from("collective_orders").select("status,total_amount_ngn,quantity_units").eq("coalition_id", id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    signedIn ? supabase.from("collective_orders").select("status,total_amount_ngn,quantity_units,unit_price_ngn").eq("coalition_id", id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   if (sellerResult.error) throw sellerResult.error;
   for (const result of [membershipResult, voteResult, contributionsResult, orderResult]) {
@@ -90,7 +89,7 @@ async function loadCoalitionDetail(id: string, signedIn: boolean): Promise<Coali
   const currentId = authResult.data.user?.id;
   return {
     ...coalition,
-    leader_id: "leader_id" in coalition ? coalition.leader_id : null,
+    leader_id: coalition.leader_id,
     product: productResult.data,
     offer,
     seller: sellerResult.data,
@@ -209,8 +208,8 @@ function MarketplacePage() {
           <div className="flex items-center gap-2 sm:gap-3">
             {user ? <>
               <div className="hidden items-center gap-2 rounded-full border border-border bg-card px-3 py-2 sm:flex">
-                <span className="grid size-7 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{(user.user_metadata?.display_name ?? user.email ?? "M").slice(0, 1).toUpperCase()}</span>
-                <span className="max-w-32 truncate text-sm font-medium">{user.user_metadata?.display_name ?? user.email?.split("@")[0]}</span>
+                <span className="grid size-7 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{(user.user_metadata?.["display_name"] ?? user.email ?? "M").slice(0, 1).toUpperCase()}</span>
+                <span className="max-w-32 truncate text-sm font-medium">{user.user_metadata?.["display_name"] ?? user.email?.split("@")[0]}</span>
               </div>
               <Button aria-label="Sign out" variant="ghost" size="icon" onClick={signOut} title="Sign out"><LogOut /></Button>
             </> : <Button variant="outline" className="h-10 px-4" onClick={() => { setAuthMode("signin"); setAuthOpen(true); }}>Sign in</Button>}
@@ -449,7 +448,7 @@ function CreateGroupDialog({ open, onOpenChange, initialProduct, products, offer
   </DialogContent></Dialog>;
 }
 
-function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUserId, requireAuth, onJoined, joining, onRefresh }: { open: boolean; onOpenChange: (open: boolean) => void; coalition?: CoalitionDetail; loading: boolean; currentUserId?: string; requireAuth: () => boolean; onJoined: () => void; joining: boolean; onRefresh: () => void }) {
+function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUserId, requireAuth, onJoined, joining, onRefresh }: { open: boolean; onOpenChange: (open: boolean) => void; coalition: CoalitionDetail | undefined; loading: boolean; currentUserId?: string; requireAuth: () => boolean; onJoined: () => void; joining: boolean; onRefresh: () => void }) {
   const [pledgeQuantity, setPledgeQuantity] = useState("1");
   const [busyAction, setBusyAction] = useState(false);
   const [showPaymentPreview, setShowPaymentPreview] = useState(false);
