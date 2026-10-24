@@ -532,6 +532,50 @@ function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUser
   </DialogContent></Dialog>;
 }
 
+function PaymentCheckoutPanel({ coalition }: { coalition: CoalitionDetail }) {
+  const [method, setMethod] = useState("card");
+  const unitPrice = coalition.order?.unit_price_ngn ?? coalition.unitGroupPrice ?? 0;
+  const quantity = coalition.order?.quantity_units ?? coalition.target_quantity;
+  const total = coalition.order?.total_amount_ngn ?? unitPrice * quantity;
+  const methods = [
+    { id: "card", label: "Debit card", hint: "Visa, Mastercard, Verve", icon: <CreditCard className="size-4" /> },
+    { id: "transfer", label: "Bank transfer", hint: "Pay directly from your bank app", icon: <Landmark className="size-4" /> },
+    { id: "ussd", label: "USSD", hint: "Dial a short code to approve", icon: <Smartphone className="size-4" /> },
+  ];
+  return <section className="border border-primary/20 bg-primary/5 p-4 sm:p-5">
+    <div className="flex items-center justify-between gap-3">
+      <p className="flex items-center gap-2 font-semibold text-primary"><PackageCheck className="size-5" />Group order ready</p>
+      <Badge className="border-0 bg-accent text-accent-foreground">Payments coming soon</Badge>
+    </div>
+    <p className="mt-1 text-sm text-muted-foreground">The group reached its goal. Checkout below is a preview — it goes live once payment is switched on.</p>
+    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="border border-border bg-card p-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">Order summary</p>
+        <div className="mt-3 space-y-2 text-sm">
+          <div className="flex justify-between gap-2"><span className="text-muted-foreground">{coalition.product?.name ?? "Group item"}</span><span>{quantity} × {formatNaira(unitPrice)}</span></div>
+          <div className="flex justify-between gap-2"><span className="text-muted-foreground">Supplier</span><span className="max-w-[55%] truncate text-right">{coalition.seller?.business_name ?? "Local supplier"}</span></div>
+          <div className="flex justify-between gap-2"><span className="text-muted-foreground">Delivery</span><span>~{coalition.offer?.estimated_delivery_days ?? 3} days</span></div>
+          <div className="flex justify-between gap-2 border-t border-border pt-2 font-semibold"><span>Total</span><span className="text-primary">{formatNaira(total)}</span></div>
+        </div>
+      </div>
+      <div className="border border-border bg-card p-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">Pay with</p>
+        <div className="mt-3 space-y-2">
+          {methods.map((option) => (
+            <label key={option.id} className={`flex cursor-pointer items-center gap-3 border p-3 text-sm transition-colors ${method === option.id ? "border-primary bg-primary/5" : "border-border"}`}>
+              <input type="radio" name="payment-method" className="accent-[var(--primary)]" checked={method === option.id} onChange={() => setMethod(option.id)} />
+              <span className="text-primary">{option.icon}</span>
+              <span><span className="block font-medium leading-tight">{option.label}</span><span className="text-xs text-muted-foreground">{option.hint}</span></span>
+            </label>
+          ))}
+        </div>
+        <Button className="mt-4 w-full" disabled aria-disabled="true">Pay {formatNaira(total)} now</Button>
+        <p className="mt-2 text-[11px] text-muted-foreground">Checkout is not live yet — no card details are collected. Until payments switch on, the group leader coordinates payment directly.</p>
+      </div>
+    </div>
+  </section>;
+}
+
 function friendlyError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   if (/invalid login credentials/i.test(message)) return "Email or password is incorrect.";
