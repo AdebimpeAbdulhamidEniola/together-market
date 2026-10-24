@@ -3,3 +3,4 @@
 - [ ] Continue MVP implementation now, without pausing for another plan review.
 - [ ] Connect persistent catalog, coalitions, membership, voting, and contributions to Lovable Cloud.
 - [ ] Verify the preview and keep payment settlement marked as unavailable until provider credentials are supplied.
+- [ ] Integrate payments (user priority request) - determine provider, confirm, enable, wire checkout.
