@@ -21,8 +21,8 @@ export function parsePriceTiers(value: Json): PriceTier[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((tier) => {
     if (typeof tier !== "object" || tier === null || Array.isArray(tier)) return [];
-    const min = tier.minimum_quantity;
-    const price = tier.unit_price_ngn;
+    const min = tier["minimum_quantity"];
+    const price = tier["unit_price_ngn"];
     if (typeof min !== "number" || typeof price !== "number") return [];
     return [{ minimum_quantity: min, unit_price_ngn: price }];
   }).sort((a, b) => a.minimum_quantity - b.minimum_quantity);

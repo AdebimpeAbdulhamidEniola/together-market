@@ -53,11 +53,9 @@ type CoalitionDetail = PublicCoalition & {
 };
 
 async function loadCoalitionDetail(id: string, signedIn: boolean): Promise<CoalitionDetail> {
-  const coalitionColumns = signedIn
-    ? "id,title,community_name,product_id,supplier_offer_id,target_quantity,member_count,status,contribution_deadline,created_at,leader_id"
-    : "id,title,community_name,product_id,supplier_offer_id,target_quantity,member_count,status,contribution_deadline,created_at";
-  const { data: coalition, error } = await supabase.from("coalitions").select(coalitionColumns).eq("id", id).single();
+  const { data: coalition, error } = await supabase.from("coalitions").select("*").eq("id", id).single();
   if (error) throw error;
+  const fullCoalition = coalition as Coalition;
   const [productResult, offerResult] = await Promise.all([
     supabase.from("products").select("*").eq("id", coalition.product_id).single(),
     supabase.from("supplier_offers").select("*").eq("id", coalition.supplier_offer_id).single(),
