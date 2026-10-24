@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  ArrowDownRight, ArrowRight, Check, ChevronDown, Clock3, Leaf, LogOut, MapPin,
-  Menu, PackageCheck, ShieldCheck, ShoppingBasket, Sparkles, Users, Vote as VoteIcon,
+  ArrowDownRight, ArrowRight, Check, ChevronDown, Clock3, CreditCard, Landmark, Leaf, LogOut, MapPin,
+  Menu, PackageCheck, ShieldCheck, ShoppingBasket, Smartphone, Sparkles, Users, Vote as VoteIcon,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
