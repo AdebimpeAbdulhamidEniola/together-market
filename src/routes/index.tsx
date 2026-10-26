@@ -529,7 +529,7 @@ function GroupDetailDialog({ open, onOpenChange, coalition, loading, currentUser
   </DialogContent></Dialog>;
 }
 
-function PaymentCheckoutPanel({ coalition }: { coalition: CoalitionDetail }) {
+function PaymentCheckoutPanel({ coalition, orderReady }: { coalition: CoalitionDetail; orderReady: boolean }) {
   const [method, setMethod] = useState("card");
   const unitPrice = coalition.order?.unit_price_ngn ?? coalition.unitGroupPrice ?? 0;
   const quantity = coalition.order?.quantity_units ?? coalition.target_quantity;
@@ -541,10 +541,10 @@ function PaymentCheckoutPanel({ coalition }: { coalition: CoalitionDetail }) {
   ];
   return <section className="border border-primary/20 bg-primary/5 p-4 sm:p-5">
     <div className="flex items-center justify-between gap-3">
-      <p className="flex items-center gap-2 font-semibold text-primary"><PackageCheck className="size-5" />Group order ready</p>
+      <p className="flex items-center gap-2 font-semibold text-primary"><PackageCheck className="size-5" />{orderReady ? "Group order ready" : "Payment & checkout"}</p>
       <Badge className="border-0 bg-accent text-accent-foreground">Payments coming soon</Badge>
     </div>
-    <p className="mt-1 text-sm text-muted-foreground">The group reached its goal. Checkout below is a preview — it goes live once payment is switched on.</p>
+    <p className="mt-1 text-sm text-muted-foreground">{orderReady ? "The group reached its goal. Checkout below is a preview — it goes live once payment is switched on." : "This is the checkout view every group uses once its goal is met. It is a preview — no card details are collected and no money moves yet."}</p>
     <div className="mt-4 grid gap-4 sm:grid-cols-2">
       <div className="border border-border bg-card p-4">
         <p className="text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">Order summary</p>
